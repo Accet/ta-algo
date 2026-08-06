@@ -1,0 +1,4 @@
+interface:
+  display_name: "Trend Check"
+  short_description: "Analyze Fib, FVB, BX, and volume confluence"
+  default_prompt: "Use $trend-check to analyze a symbol across daily, weekly, and monthly trend data."

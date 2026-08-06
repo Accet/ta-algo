@@ -87,6 +87,20 @@ The collector labels ratio `<0.8` low and `>1.2` high. These are explicit
 heuristics, not course facts. Never compare an incomplete day's raw volume to a
 full-day baseline unless it is time-normalized.
 
+### Position state
+
+Position state is supplied by the user, not inferred from market data. Accept:
+
+- direction: `flat`, `long`, `short`, or `unknown`;
+- average entry price;
+- intended risk timeframe, normally `1D` or `1W`;
+- optional prior add prices and user-defined hard-risk constraint.
+
+Position size is not required to identify price levels. Do not invent it. When
+direction, average entry, or risk timeframe is missing, state what is missing
+and provide prospective long and short plans instead of a `HOLD`, `ADD`,
+`REDUCE`, or `EXIT` instruction.
+
 ## Data quality gates
 
 Stop short of a recommendation and report the missing evidence when:

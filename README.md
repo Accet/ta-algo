@@ -9,7 +9,8 @@ that combines them:
   datasource with daily, weekly, and monthly anchors, levels, zones, and
   invalidations.
 - `trend-check/` — agent instructions and a collector that combines Fib, FVB,
-  monthly BX, and daily volume into one normalized JSON input.
+  monthly BX, and daily volume into symmetric long/short entry, add-on, target,
+  reduction, and exit plans.
 
 The code uses only the Python standard library. Python 3.10 or newer is
 recommended.
@@ -61,7 +62,9 @@ python3 trend-check/scripts/collect_trend_data.py NASDAQ:IREN \
 
 The Fibonacci scanner defaults to factual datasource output. Its optional
 `--include-analysis` consumer is experimental. The `trend-check` skill keeps
-raw facts separate from conditional interpretation.
+raw facts separate from conditional interpretation and never infers an
+existing position; supply direction, average entry, and risk timeframe when
+position-specific management is required.
 
 ## Provenance and scope
 

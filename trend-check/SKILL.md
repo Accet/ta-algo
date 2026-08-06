@@ -1,12 +1,12 @@
 ---
 name: trend-check
-description: Analyze one stock or index using the validated Fibonacci market-structure datasource, weekly and monthly-configured Fair Value Bands, monthly BX pressure, and daily volume. Use for single-symbol trend checks, support/resistance maps, rejection or bounce alerts, conditional long/short scenarios, target and invalidation analysis, and questions about whether a rally, correction, breakout, or breakdown has confirmation.
+description: Analyze one stock or index using validated Fibonacci market structure, weekly and monthly-configured Fair Value Bands, monthly BX pressure, and daily volume. Use for symmetric long and short setups, existing-position management, add-on zones, profit targets, reductions, exits, invalidations, support/resistance maps, and trend confirmation.
 ---
 
 # Trend Check
 
-Produce a multi-timeframe thesis and conditional action plan without treating a
-single indicator or unfinished candle as a signal.
+Produce a multi-timeframe thesis and symmetric long/short position plan without
+treating a single indicator or unfinished candle as a signal.
 
 ## Collect or validate inputs
 
@@ -19,6 +19,9 @@ python3 trend-check/scripts/collect_trend_data.py NASDAQ:SYMBOL > /tmp/trend-che
 
 Match the user's chart adjustment (`splits` or `dividends`). Prefer an
 exchange-qualified symbol. Do not use 4H data in the thesis or action decision.
+If the user has a position, collect its direction, average entry, and intended
+risk timeframe. If those facts are absent, mark the position as unknown and
+keep all entry, add, reduction, and exit plans prospective.
 
 ## Apply the evidence order
 
@@ -35,8 +38,10 @@ analyze in this order:
    and trend stage. Keep the developing month separate from confirmed BX.
 5. Use completed-day volume only. Treat low or falling volume as supporting
    evidence, never as rejection/bounce confirmation by itself.
-6. Determine the active scenario and the completed-candle event that would
-   confirm or invalidate it.
+6. Build both long and short plans with entry confirmation, add-on conditions,
+   ordered targets, deep-zone failure, and structural exit.
+7. If a position exists, compare its entry and risk timeframe with those plans
+   and select one position-management action.
 
 ## Guardrails
 
@@ -50,6 +55,17 @@ analyze in this order:
   support/FVB band between price and `0`, then make `0` conditional on those
   supports failing.
 - Never use a developing weekly/monthly FVB or BX flip as confirmed evidence.
+- Always provide both long and short plans. A bearish regime can make a long
+  conditional, but it cannot remove the long-side support, trigger, targets,
+  and invalidations; mirror this rule in a bullish regime.
+- Never recommend adding merely because price moved against the position. Add
+  only after a completed support/reclaim or breakout/retest event while the
+  chosen structure remains valid and there is room before the next target.
+- Distinguish an initial entry, an add, a partial reduction at a target, a
+  deep-zone failure exit, and structural invalidation. Do not collapse them
+  into one stop or recommendation.
+- If position direction or average entry is unknown, do not claim `HOLD`,
+  `ADD`, `REDUCE`, or `EXIT`; report prospective levels instead.
 - Do not invent probability, position size, or a stop percentage. If asked for
   a stop, name the chosen structure and timeframe; keep `.826` failure separate
   from `S` invalidation.
@@ -64,12 +80,19 @@ Return these sections:
 3. **Immediate map** — ordered resistance above and support below, with exact
    source overlaps.
 4. **FVB/BX/volume confirmation** — confirmed first, developing preview second.
-5. **Scenario table** — bullish and bearish paths with trigger, targets,
-   `.826` failure, and structural invalidation.
-6. **Alerts** — concise conditions worth monitoring now.
-7. **Recommended action** — exactly one of `WAIT`, `WATCH_REJECTION`,
-   `CONDITIONAL_SHORT`, `WATCH_BOUNCE`, or `CONDITIONAL_LONG`, followed by the
-   evidence required to advance to an executable setup.
+5. **Long plan** — initial trigger, support that must hold, pullback and
+   breakout add-on conditions, ordered price targets, partial-reduction zones,
+   `.826` failure, and structural exit at bullish `S`.
+6. **Short plan** — mirrored entry, add, target, reduction, failure, and exit
+   plan using bearish structure.
+7. **Current-position plan** — position facts and exactly one management action;
+   say `position not supplied` when it is unknown.
+8. **Alerts** — concise completed-close conditions worth monitoring now.
+9. **Recommended action** — return exactly one label consistent with position
+   state. For no supplied position use `WAIT`, `WATCH_REJECTION`,
+   `CONDITIONAL_SHORT`, `WATCH_BOUNCE`, or `CONDITIONAL_LONG`. For an existing
+   position use `HOLD_LONG`, `ADD_LONG`, `REDUCE_LONG`, `EXIT_LONG`,
+   `HOLD_SHORT`, `ADD_SHORT`, `REDUCE_SHORT`, or `EXIT_SHORT`.
 
 Lead with the conclusion, but keep recommendation and raw facts visibly
 separate.

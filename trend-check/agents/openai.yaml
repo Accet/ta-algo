@@ -1,4 +1,4 @@
 interface:
   display_name: "Trend Check"
-  short_description: "Analyze Fib, FVB, BX, and volume confluence"
-  default_prompt: "Use $trend-check to analyze a symbol across daily, weekly, and monthly trend data."
+  short_description: "Plan long/short entries, adds, targets, and exits"
+  default_prompt: "Use $trend-check to analyze a symbol and produce symmetric long and short position plans."

@@ -91,6 +91,88 @@ Advance to `CONDITIONAL_LONG` only after a completed daily reclaim/reversal and
 after naming the support boundary that must hold. List resistance targets in
 order. Keep bullish `.826` failure separate from bullish `S` invalidation.
 
+## Symmetric position construction
+
+Always produce both playbooks, even when one is countertrend.
+
+### Long entry and adds
+
+Require an active bullish structure and one completed-candle trigger:
+
+- support/reclaim entry: price tests confirmed bullish Fib or green FVB
+  support and closes back above a named boundary;
+- breakout entry: price closes above named bearish Fib/FVB resistance and has
+  acceptable room to the next resistance.
+
+Permit `ADD_LONG` only when a long position is supplied, its chosen bullish
+structure is still valid, and one of these events completes:
+
+- a pullback holds the same or a higher confirmed support and closes back
+  above it;
+- broken resistance is retested from above and holds as support;
+- price clears the next resistance on a completed close and the next target is
+  not immediately overhead.
+
+Do not add while price is below the selected failure boundary, inside an
+unresolved resistance zone, or solely because the position has a loss.
+
+### Short entry and adds
+
+Mirror the long rules. Require confirmed bearish structure plus either a
+completed rejection from bearish Fib/red FVB resistance or a completed
+breakdown and failed retest of support. Permit `ADD_SHORT` only while the
+selected bearish structure remains valid and resistance holds or broken
+support is retested from below. Do not add inside unresolved support or solely
+because price moved against the short.
+
+BX and volume may confirm entry/add quality but never create an add by
+themselves.
+
+## Targets, reductions, and exits
+
+For a long, order targets upward:
+
+1. nearest bearish Fib or red FVB resistance;
+2. next independent confluence zone;
+3. bullish Fib `0=T` when it is above price and intervening resistance has
+   been addressed;
+4. higher-timeframe resistance or FVB deviation only after the active band is
+   reclaimed.
+
+For a short, mirror the ladder through bullish Fib/green FVB support, using
+bearish Fib `0=T` only after intervening support fails.
+
+At each target, identify whether the plan calls for holding, a partial
+reduction, or final exit. Never invent a reduction percentage. Treat opposite
+BX pressure as evidence for protecting a remainder, not as a price target.
+
+Provide two distinct failure models for each direction:
+
+- tactical/deep-zone exit: completed close beyond the chosen leg's `.826` on
+  the named timeframe;
+- structural exit: completed close beyond that leg's starting anchor `S` on
+  its timeframe.
+
+Use the user's intended risk timeframe to choose between these models. If it
+is unknown, report both and do not select one silently. A wick is an alert, not
+a close-based exit, unless the user explicitly supplied an intrabar hard stop.
+
+## Existing-position action
+
+When position state is complete, choose one action:
+
+- `HOLD_LONG` or `HOLD_SHORT`: thesis valid, no add trigger, and no target or
+  failure event requires action;
+- `ADD_LONG` or `ADD_SHORT`: the corresponding add event completed and the
+  position remains structurally valid;
+- `REDUCE_LONG` or `REDUCE_SHORT`: price reached an opposing target/confluence,
+  participation weakened, or reward to the next target became poor;
+- `EXIT_LONG` or `EXIT_SHORT`: the selected failure model or structural
+  invalidation completed.
+
+Do not convert an existing-position decision into `WAIT`; state the position
+action and separately describe the opposite setup.
+
 ## Breakdown path
 
 A completed close beyond `.826` means the deep Fib zone failed. It does not
@@ -113,14 +195,16 @@ Return `WAIT` when:
 - only an unfinished candle supplies the trigger;
 - price is between zones with poor reward to the next opposing zone.
 
-Return only one primary action label. Alerts can describe both conditional
-paths, but the recommendation must identify which evidence is missing.
+For a flat or unknown position, return only one setup label. For a supplied
+position, return only one existing-position label. Alerts and the two
+playbooks can describe both paths, but the recommendation must identify the
+completed evidence or missing trigger.
 
-## Output scenario table
+## Output position tables
 
-| Path | Trigger required | First zone | Next targets | Deep-zone failure | Structural invalidation |
+| Plan | Initial trigger | Add condition | Targets/reductions | Deep-zone exit | Structural exit |
 |---|---|---|---|---|---|
-| Bullish | Exact completed-close event | Nearest resistance | Ordered higher zones | Bullish `.826` | Bullish `S` |
-| Bearish | Exact completed-close event | Nearest support | Ordered lower zones, then conditional Fib `0` | Bearish `.826` | Bearish `S` |
+| Long | Exact completed bullish event | Support hold or breakout/retest | Ordered resistance ladder | Bullish `.826` close | Bullish `S` close |
+| Short | Exact completed bearish event | Resistance hold or breakdown/retest | Ordered support ladder | Bearish `.826` close | Bearish `S` close |
 
 Never call a target inevitable. State the timeframe for every close condition.

@@ -1,4 +1,4 @@
 interface:
   display_name: "Trend Check"
-  short_description: "Plan long/short entries, adds, targets, and exits"
-  default_prompt: "Use $trend-check to analyze a symbol and produce symmetric long and short position plans."
+  short_description: "Classify trends and plan long/short actions"
+  default_prompt: "Use $trend-check to classify a symbol's trend and produce symmetric long and short position plans."

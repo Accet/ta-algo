@@ -1,6 +1,6 @@
 ---
 name: trend-check
-description: Analyze one stock or index using validated Fibonacci market structure, weekly and monthly-configured Fair Value Bands, monthly BX pressure, and daily volume. Use for symmetric long and short setups, existing-position management, add-on zones, profit targets, reductions, exits, invalidations, support/resistance maps, and trend confirmation.
+description: Analyze one stock or index using validated Fibonacci market structure, weekly and monthly-configured Fair Value Bands, monthly BX pressure, and daily volume. Use for explicit multi-timeframe trend classification, bull-trend corrections, bear-trend relief bounces, symmetric long and short setups, existing-position management, add-on zones, profit targets, reductions, exits, invalidations, and support/resistance maps.
 ---
 
 # Trend Check
@@ -25,11 +25,13 @@ keep all entry, add, reduction, and exit plans prospective.
 
 ## Apply the evidence order
 
-Read [references/decision-framework.md](references/decision-framework.md), then
-analyze in this order:
+Read [references/trend-regimes.md](references/trend-regimes.md) and
+[references/decision-framework.md](references/decision-framework.md), then analyze
+in this order:
 
-1. Establish 1M and 1W regime from FVB color, price relation to each FVB band,
-   and confirmed monthly BX.
+1. Classify the 1M secular context, 1W primary regime, and 1D tactical phase.
+   State one plain-language trend description and the exact conditions that
+   would change it.
 2. Map 1W and 1D bullish Fib support and bearish Fib resistance, including
    SMZ, IB/IS, OTE, Fib `0=T`, `.826` failure, and `S` invalidation.
 3. Find exact overlaps between independent Fib legs and FVB bands. Count unique
@@ -55,6 +57,9 @@ analyze in this order:
   support/FVB band between price and `0`, then make `0` conditional on those
   supports failing.
 - Never use a developing weekly/monthly FVB or BX flip as confirmed evidence.
+- Never infer the primary bull or bear trend from 1D alone. Use 1M for secular
+  context, 1W for the primary regime, and 1D for expansion, correction, or
+  relief-bounce phase.
 - Always provide both long and short plans. A bearish regime can make a long
   conditional, but it cannot remove the long-side support, trigger, targets,
   and invalidations; mirror this rule in a bullish regime.
@@ -76,7 +81,10 @@ Return these sections:
 
 1. **Snapshot integrity** — timestamp, adjustment, open/provisional bars, and
    missing inputs.
-2. **Trend thesis** — 1M confirmation, 1W primary regime, 1D tactical state.
+2. **Trend classification** — 1M secular context, 1W primary regime, 1D
+   tactical phase, one plain-language description, current correction/bounce
+   depth, BX pressure qualifier, and exact phase-change and primary-regime
+   invalidation conditions.
 3. **Immediate map** — ordered resistance above and support below, with exact
    source overlaps.
 4. **FVB/BX/volume confirmation** — confirmed first, developing preview second.

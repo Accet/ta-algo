@@ -16,16 +16,31 @@ enabled. The collector uses the validated raw TradingView client and excludes
 
 Require `1D`, `1W`, and `1M` records. For each timeframe require:
 
+- deterministic `active_map` with confirmed sources, support/resistance
+  clusters, role transitions, conflicts, exclusions, and developing preview;
+- tactical, primary BOS, and macro structural hierarchy;
 - current OHLCV and `last_bar_may_be_open`;
 - latest confirmed bullish and bearish legs;
 - current developing leg, when present;
 - S/T anchors and confirmation timestamps;
-- Fib `.618/.786/.826`, SMZ, IB/IS, and OTE;
+- Fib `.618/.786/.826`, IB/IS `.618–.786`, SMZ `.786–.826`, and the `.826`
+  OTE line;
 - current close and wick relation to each zone;
 - `.826` deep-zone failure, `S` structural invalidation, and `T` continuation.
 
 Interpret Fib `0` as ending anchor `T`. A bearish leg's `T` is a possible
 downside target only after intervening support fails.
+
+Use top-level `fib_active_map` for the immediate multi-timeframe map. Use a
+cluster's `display_ranges` as the strongest overlap for analysis/charting and
+retain `range` only to disclose the full connected union. Identical
+direction/S/T anchors across timeframes are already deduplicated. Do not count
+or revive structurally invalidated sources from raw history.
+
+Keep `developing_preview` separate. It may show a current tactical or
+structural continuation that is visually relevant, but its endpoint can still
+move. Treat `role_transitions` as failed support overhead or reclaimed
+resistance below, not as active zones in their original role.
 
 ### Fair Value Bands
 

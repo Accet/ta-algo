@@ -40,9 +40,11 @@ python3 -m unittest -v
 RUN_TV_INTEGRATION=1 python3 -m unittest -v
 ```
 
-The default output reports both bullish support and bearish resistance legs,
-plus a qualifying developing leg. SMZ is `.618–.826`; IB/IS is nested inside
-it at `.618–.786`; OTE is `.786–.826`.
+The default output preserves tactical, BOS-primary, and macro legs, then emits
+a deterministic `active_map` that excludes completed-close invalidations,
+separates developing previews, and consolidates overlap into clean display
+ranges. IB/IS is `.618–.786`; the adjacent SMZ is `.786–.826`; OTE is the
+`.826` boundary.
 
 The default output contains facts, not recommendations. The optional
 `--include-analysis` mode is a separate experimental consumer and is not part

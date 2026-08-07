@@ -33,9 +33,12 @@ in this order:
    State one plain-language trend description and the exact conditions that
    would change it.
 2. Map 1W and 1D bullish Fib support and bearish Fib resistance, including
-   SMZ, IB/IS, OTE, Fib `0=T`, `.826` failure, and `S` invalidation.
-3. Find exact overlaps between independent Fib legs and FVB bands. Count unique
-   sources; do not double-count SMZ and its nested IB/IS from one leg.
+   adjacent IB/IS `.618–.786`, SMZ `.786–.826`, the `.826` OTE line, Fib
+   `0=T`, `.826` failure, and `S` invalidation. Consume `fib_active_map`; do not
+   reconstruct anchors or revive excluded raw legs.
+3. Use cluster `display_ranges` for strongest overlaps and `range` only as the
+   auditable union. Count unique sources; do not count adjacent IB/IS and SMZ
+   from one leg as independent confluence sources.
 4. Use monthly BX sign, slope, zero-cross, and T3 relation to describe pressure
    and trend stage. Keep the developing month separate from confirmed BX.
 5. Use completed-day volume only. Treat low or falling volume as supporting
@@ -51,6 +54,12 @@ in this order:
   `bounce candidate`; never say a zone must hold.
 - Distinguish wick overlap, completed close, `.826` zone failure, and structural
   invalidation at `S`.
+- Keep `developing_preview` separate from confirmed support/resistance. It can
+  raise an alert but cannot confirm a trigger, regime change, or invalidation.
+- Treat `failed-support-overhead` and `reclaimed-resistance-below` as role
+  transitions, not as their original support/resistance role.
+- Do not replace `display_ranges` with the wider transitive cluster union when
+  several sources overlap.
 - When support and resistance overlap, label compression/conflict and prefer
   `WAIT` until a completed 1D or 1W resolution.
 - Never jump directly to bearish Fib `0` as a short target. List every bullish

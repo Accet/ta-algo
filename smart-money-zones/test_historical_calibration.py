@@ -14,6 +14,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from fib_zones import detect_fib_zones
+from scan_fib_zones import build_timeframe_dataset
 
 
 CLIENT_DIR = Path(__file__).resolve().parents[1] / "indicator-decoder"
@@ -147,7 +148,7 @@ class HistoricalCalibrationTest(unittest.TestCase):
             and day(leg.start_at) == date(2026, 7, 22)
             and day(leg.end_at) == date(2026, 7, 29)
         )
-        self.assertAlmostEqual(daily_bearish.smart_money_zone[0], 38.07022)
+        self.assertAlmostEqual(daily_bearish.smart_money_zone[0], 40.55494)
         self.assertAlmostEqual(daily_bearish.smart_money_zone[1], 41.14654)
         self.assertAlmostEqual(daily_bearish.institutional_zone[1], 40.55494)
 
@@ -208,7 +209,7 @@ class HistoricalCalibrationTest(unittest.TestCase):
                 (
                     ("bullish", "confirmed", 356.28, 466.32),
                     ("bearish", "confirmed", 466.32, 349.20),
-                    ("bullish", "developing", 349.20, 501.555),
+                    ("bullish", "developing", 349.20, 466.84),
                 ),
             ),
             (
@@ -226,7 +227,7 @@ class HistoricalCalibrationTest(unittest.TestCase):
                 (
                     ("bullish", "confirmed", 164.27, 236.54),
                     ("bearish", "confirmed", 236.54, 189.80),
-                    ("bullish", "developing", 189.80, 223.63),
+                    ("bullish", "developing", 189.80, 214.39),
                 ),
             ),
             (
@@ -244,13 +245,14 @@ class HistoricalCalibrationTest(unittest.TestCase):
                 (
                     ("bullish", "confirmed", 196.00, 278.56),
                     ("bearish", "confirmed", 278.56, 225.55),
-                    ("bullish", "developing", 225.55, 287.20),
+                    ("bullish", "developing", 225.55, 273.23),
                 ),
             ),
         )
         for symbol, timeframe, expected in cases:
             with self.subTest(symbol=symbol, timeframe=timeframe):
-                result = self.detect(symbol, timeframe, date(2026, 8, 5))
+                as_of = date(2026, 7, 31) if timeframe == "1W" else date(2026, 8, 5)
+                result = self.detect(symbol, timeframe, as_of)
                 actual = tuple(
                     (
                         leg.direction,
@@ -261,6 +263,88 @@ class HistoricalCalibrationTest(unittest.TestCase):
                     for leg in result.swing_legs[-3:]
                 )
                 self.assertEqual(actual, expected)
+
+    def test_tsla_weekly_macro_leg_preserves_major_support(self) -> None:
+        result = self.detect("TSLA", "1W", date(2026, 8, 5))
+        matches = [
+            leg
+            for leg in result.structural_legs
+            if leg.hierarchy == "macro"
+            and leg.direction == "bullish"
+            and round(leg.start_price, 2) == 212.11
+            and round(leg.end_price, 2) == 498.83
+        ]
+
+        self.assertEqual(len(matches), 1)
+        self.assertAlmostEqual(matches[0].institutional_zone[1], 321.64, places=2)
+        self.assertAlmostEqual(matches[0].smart_money_zone[0], 262.00, places=2)
+        developing_extensions = [
+            leg
+            for leg in result.structural_legs
+            if leg.hierarchy == "primary"
+            and leg.status == "developing"
+            and leg.direction == "bearish"
+        ]
+        self.assertIn(
+            (453.40, 297.38),
+            [
+                (round(leg.start_price, 2), round(leg.end_price, 2))
+                for leg in developing_extensions
+            ],
+        )
+
+    def test_iren_weekly_keeps_recent_primary_and_macro_bull_legs(self) -> None:
+        history = fetch_history("IREN", "1W", count=2500)
+        bars = [bar for bar in history.bars if day(bar.timestamp) <= date(2026, 8, 5)]
+        result = detect_fib_zones(bars, timeframe="1W", symbol=history.symbol)
+        dataset = build_timeframe_dataset(
+            history.symbol,
+            "1W",
+            bars,
+            result,
+            recent=5,
+            last_bar_may_be_open=True,
+        )
+        selected = {
+            (
+                source["hierarchy"],
+                round(source["anchors"]["S"]["price"], 2),
+                round(source["anchors"]["T"]["price"], 2),
+            )
+            for source in dataset["active_map"]["sources"]
+            if source["direction"] == "bullish"
+        }
+
+        self.assertIn(("primary", 14.72, 76.87), selected)
+        self.assertIn(("macro", 2.79, 76.87), selected)
+        self.assertTrue(
+            all(
+                source["lifecycle"]["structural_status"] == "active"
+                for source in dataset["active_map"]["sources"]
+            )
+        )
+
+    def test_structural_legs_keep_directional_price_geometry(self) -> None:
+        cases = (
+            ("CIFR", "1D"),
+            ("MSFT", "1W"),
+            ("NBIS", "1D"),
+            ("TSLA", "1W"),
+        )
+        for symbol, timeframe in cases:
+            with self.subTest(symbol=symbol, timeframe=timeframe):
+                result = self.detect(symbol, timeframe, date(2026, 8, 7))
+                self.assertTrue(
+                    all(
+                        leg.start_index < leg.end_index
+                        and (
+                            leg.start_price < leg.end_price
+                            if leg.direction == "bullish"
+                            else leg.start_price > leg.end_price
+                        )
+                        for leg in result.structural_legs
+                    )
+                )
 
 
 if __name__ == "__main__":

@@ -19,17 +19,17 @@ For starting anchor `S`, ending anchor `T`, and ratio `r`:
 P(r) = T + r × (S − T)
 ```
 
-The zones are nested:
+The zones are adjacent:
 
 ```text
-Smart Money Zone (SMZ) = sorted(P(.618), P(.826))
-IB or IS core          = sorted(P(.618), P(.786))
-OTE extension          = sorted(P(.786), P(.826))
+IB or IS               = sorted(P(.618), P(.786))
+Smart Money Zone (SMZ) = sorted(P(.786), P(.826))
+Optimal Trade Entry    = P(.826)
 ```
 
 Use `IB` for a bullish low-to-high leg and `IS` for a bearish high-to-low leg.
-Do not describe `.786–.826` alone as SMZ; that interval is OTE, the deep part
-of the wider SMZ.
+Do not describe `.618–.826` as SMZ. That is the combined IB/IS plus SMZ entry
+area; the course labels only `.786–.826` as Smart Money.
 
 ## Read every timeframe independently
 
@@ -41,12 +41,20 @@ to another:
 - `1D`: intermediate swing map;
 - `4H`: recent internal price action.
 
-For each timeframe identify:
+For each timeframe read `active_map` first and identify:
 
-1. the leg flagged as the latest confirmed bullish leg—potential support;
-2. the leg flagged as the latest confirmed bearish leg—potential resistance;
-3. the leg flagged as current developing, when present—provisional structure;
-4. any additional recent confirmed legs needed to understand the sequence.
+1. confirmed `supports` and `resistances` selected from tactical, primary, and
+   macro hierarchy;
+2. `display_ranges` for the strongest overlap, while retaining `range` as the
+   full audit union;
+3. `role_transitions` that no longer qualify as their original role;
+4. `developing_preview` for provisional tactical and structural extensions;
+5. raw `legs` and `structural_legs` only when auditing why a source was
+   selected or excluded.
+
+Do not reconstruct anchors, revive an `S`-invalidated leg, or let a developing
+source displace the confirmed map in the analysis layer. Those decisions are
+part of the deterministic datasource.
 
 Do not let `detected_structure.trend` remove the opposite-direction leg. Trend
 is one structure fact; the two-sided zone map is another.
@@ -63,29 +71,28 @@ For each leg report:
 - S/T timestamps, prices, and confirmation timestamps;
 - distance in price, percent, and ATR;
 - Fib `0/.618/.786/.826/1`;
-- SMZ, IB/IS, and OTE ranges;
-- current close relation and current-bar overlap for every zone;
+- SMZ and IB/IS ranges plus the OTE `.826` line;
+- current close relation and current-bar overlap for both zones;
 - `.826`, `S`, and `T` reference levels.
 
-Older legs may remain in the recent-leg window as context, but the current
-bullish, bearish, and developing flags determine which legs must be discussed
-first.
+Older legs remain available as raw context. Discuss selected confirmed sources
+first, then role transitions, then developing previews.
 
 ## Structure and boundary interpretation
 
 For a bullish low-to-high leg:
 
-- `.618–.826` is potential support;
-- `.618–.786` is the IB core;
-- a completed close below `.826` is deep-support/OTE failure;
+- `.618–.786` is the IB support zone;
+- `.786–.826` is the deeper SMZ support zone;
+- a completed close below the `.826` OTE line is deep-support failure;
 - a completed close below `S` invalidates the bullish leg;
 - a completed close above `T` confirms bullish continuation.
 
 For a bearish high-to-low leg:
 
-- `.618–.826` is potential resistance;
-- `.618–.786` is the IS core;
-- a completed close above `.826` is deep-resistance/OTE failure;
+- `.618–.786` is the IS resistance zone;
+- `.786–.826` is the deeper SMZ resistance zone;
+- a completed close above the `.826` OTE line is deep-resistance failure;
 - a completed close above `S` invalidates the bearish leg;
 - a completed close below `T` confirms bearish continuation.
 
@@ -96,17 +103,18 @@ deep-zone failure and structural invalidation separate.
 ## Analysis sequence
 
 1. Record current price and whether each source candle may still be open.
-2. List monthly and weekly two-sided legs for broad structure.
-3. List daily and 4H two-sided legs for current price action.
+2. List monthly and weekly active-map sources for broad structure.
+3. List daily and 4H active-map sources for current price action.
 4. Describe the alternating swing sequence: higher-high/higher-low,
    lower-high/lower-low, or transition/range.
 5. Locate price relative to bullish support and bearish resistance zones:
-   - inside bullish SMZ/IB: support is being tested;
-   - inside bearish SMZ/IS: resistance is being tested;
+   - inside bullish IB or SMZ: support is being tested;
+   - inside bearish IS or SMZ: resistance is being tested;
    - inside both: compression/conflict;
    - between them: state the next mapped zone above and below.
-6. Report exact cross-timeframe overlaps as factual confluence. Do not assign
-   invented probability or arbitrary timeframe-weight scores.
+6. Report `strongest_overlaps` from the cross-timeframe active map as factual
+   confluence. Do not treat the full transitive union as one equally strong
+   zone or assign invented probability.
 7. Build two conditional paths:
    - upside: next resistance, bearish `.826` failure, bearish `S`
      invalidation, then bullish `T` continuation;
@@ -139,17 +147,17 @@ map:
 The recent weekly bullish leg produces:
 
 ```text
-SMZ support: 37.7107–46.0196
-IB core:     39.3086–46.0196
-OTE:         37.7107–39.3086
+IB support:  39.3086–46.0196
+SMZ support: 37.7107–39.3086
+OTE line:    37.7107
 ```
 
 The developing weekly bearish leg produces:
 
 ```text
-SMZ resistance: 54.7479–63.4375
-IS core:        54.7479–61.7664
-OTE:            61.7664–63.4375
+IS resistance:  54.7479–61.7664
+SMZ resistance: 61.7664–63.4375
+OTE line:       63.4375
 ```
 
 These are reproducible anchor/zone facts, not a prediction that either area

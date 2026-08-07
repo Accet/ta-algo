@@ -14,9 +14,11 @@ opposing higher-timeframe FVB regime without confirmation.
 
 ## Zone interpretation
 
-- Bullish Fib SMZ/IB below price: potential support.
-- Bearish Fib SMZ/IS above price: potential resistance.
-- OTE `.786–.826`: deepest part of the wider SMZ.
+- Bullish Fib IB `.618–.786` and deeper SMZ `.786–.826` below price: potential
+  support.
+- Bearish Fib IS `.618–.786` and deeper SMZ `.786–.826` above price: potential
+  resistance.
+- OTE is the `.826` boundary of SMZ, not a third range.
 - Green FVB below/around price: dynamic support candidate.
 - Red FVB above/around price: dynamic resistance candidate.
 - A reclaimed red band or failed green band changes its immediate role; always
@@ -30,7 +32,19 @@ confluence   two independent sources overlap
 major        three or more sources across at least two timeframes overlap
 ```
 
-SMZ and its nested IB/IS from the same leg count as one source.
+Adjacent IB/IS and SMZ from the same leg count as one source.
+
+Read the collector's deterministic `fib_active_map` directly:
+
+- confirmed `supports` and `resistances` are the decision surface;
+- `display_ranges` are the strongest simultaneous overlaps;
+- `range` is the full connected union and may contain weaker gaps;
+- `role_transitions` no longer have their original support/resistance role;
+- `developing_preview` is provisional and cannot confirm an action.
+
+Do not reconstruct an anchor from raw bars or select an excluded historical
+leg in the skill. If the active map is missing or internally inconsistent,
+stop short of a recommendation and report a datasource error.
 
 ## Higher-timeframe regime matrix
 
@@ -51,7 +65,8 @@ thesis and label the developing state as a preview.
 
 Issue `WATCH_REJECTION` when all location facts hold:
 
-1. price is rising toward or inside bearish SMZ/IS or a red FVB band;
+1. price is rising toward or inside bearish IS or the deeper bearish SMZ, or a
+   red FVB band;
 2. the zone overlaps another weekly/monthly source or sits in the direction of
    the higher-timeframe regime;
 3. completed-day volume is low/falling, or BX buyer pressure is weakening.
@@ -76,8 +91,9 @@ List downside levels in order:
 
 ## Support and bounce path
 
-Issue `WATCH_BOUNCE` when price falls toward or inside bullish SMZ/IB or a green
-FVB band. Increase importance when weekly/monthly Fib and FVB overlap.
+Issue `WATCH_BOUNCE` when price falls toward or inside bullish IB or the deeper
+bullish SMZ, or a green FVB band. Increase importance when weekly/monthly Fib
+and FVB overlap.
 
 BX confirmation stages:
 

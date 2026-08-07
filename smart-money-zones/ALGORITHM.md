@@ -10,10 +10,11 @@ The default output contains:
 
 - raw source and current-bar facts;
 - confirmed pivots and normalized alternating swing legs;
-- the latest confirmed bullish support leg;
-- the latest confirmed bearish resistance leg;
-- the current developing leg when it meets the excursion threshold;
-- exact Fib levels, nested zones, and invalidation/continuation boundaries.
+- BOS-backed primary legs and same-direction macro composites;
+- a deterministic active map of confirmed support and resistance sources;
+- developing tactical legs and structural continuation extensions kept as a
+  separate preview;
+- exact Fib levels, adjacent zones, and invalidation/continuation boundaries.
 
 This is an explicit interpretation of the course material, not recovered
 TradingView source code. The lessons did not define mechanical anchor rules, so
@@ -27,9 +28,9 @@ pivot left/right       3 / 3 source-timeframe bars
 ATR                    Wilder ATR(14)
 minimum swing          1.5 ATR
 BOS buffer             0.1 ATR beyond a confirmed pivot, on close
-SMZ                    0.618–0.826
-IB/IS core             0.618–0.786
-OTE extension          0.786–0.826
+IB/IS                  0.618–0.786
+SMZ                    0.786–0.826
+Optimal Trade Entry    0.826 boundary
 recent legs emitted    5, plus required current legs
 ```
 
@@ -68,6 +69,33 @@ and its distance meets the same minimum-ATR excursion. Its `T.confirmed_at` is
 `null`. A later scan can move that endpoint until right-side pivot confirmation
 turns it into a confirmed leg.
 
+The scanner also extends the latest confirmed tactical leg in each direction
+when a later price extreme continues beyond its `T`. This produces a
+`developing` primary extension without replacing the adjacent developing leg.
+For example, a weekly chart can retain both the most recent lower high and the
+older protected weekly high as provisional bearish anchors to the same current
+low.
+
+## Structural hierarchy
+
+The raw hierarchy has three scopes:
+
+```text
+tactical  adjacent normalized pivots
+primary   one accepted break-of-structure setup
+macro     consecutive same-direction BOS setups collapsed to their protected
+          origin and furthest confirmed target
+```
+
+Every BOS setup remains available as a primary leg. A macro leg is added only
+for a run containing at least two same-direction setups. Macro composites can
+extend when a later same-direction BOS confirms; this is path-dependent
+evolution, not use of future bars.
+
+An accepted target must occur after `S` and extend in price from `S`: above it
+for bullish structure and below it for bearish structure. Merely clearing the
+older pivot broken by BOS is not sufficient.
+
 ## Leg selection
 
 The datasource does not let a trend classifier delete the opposite side of the
@@ -84,6 +112,43 @@ would otherwise fall just outside the `--recent` window.
 The separate `detected_structure.trend` field comes from confirmed breaks of
 structure. It is context only; it does not choose or suppress swing legs.
 
+## Lifecycle and active-map selection
+
+Raw tactical and structural history is retained. Each leg's lifecycle is then
+replayed from the bar where the leg became knowable, using completed
+source-timeframe candles only:
+
+```text
+structural_status  active | invalidated
+zone_status        pristine | tested | tested-multiple | deep-breached |
+                   reclaimed | invalidated
+anchor_status      confirmed | provisional-confirmation | developing
+```
+
+A completed close beyond `S` permanently invalidates the leg even if price
+later returns. A `.826` breach is recorded separately. Reclaim requires a
+later completed close back beyond `.618`; if another `.826` breach follows,
+the current status returns to `deep-breached`. Touch count records distinct
+entries into `.618–.826`, not the number of overlapping candles.
+
+For each timeframe, `active_map` selects the latest confirmed, structurally
+active tactical, primary, and macro leg in each direction, then deduplicates
+identical direction/S/T anchors. Developing or provisionally confirmed sources
+go to `developing_preview` and cannot displace confirmed sources.
+
+A confirmed `.826` failure moves a bullish zone to
+`failed-support-overhead` or a bearish zone to
+`reclaimed-resistance-below`. These remain factual role transitions and are not
+listed as active support or resistance until a completed source-timeframe close
+reclaims `.618`. A developing candle crossing either boundary does not change
+the role.
+
+Overlapping zones are clustered. `range` is the full transitive union for
+auditability; `display_ranges` contains only the subrange with the maximum
+simultaneous source overlap, preventing a chain of overlaps from becoming one
+misleadingly wide rectangle. Identical S/T anchors across timeframes count once
+in the cross-timeframe map, retaining the highest timeframe.
+
 ## Fibonacci geometry
 
 For starting anchor `S`, ending anchor `T`, and retracement ratio `r`:
@@ -96,14 +161,14 @@ P(r) = T + r × (S − T)
 bullish: S = confirmed swing low,  T = later swing high
 bearish: S = confirmed swing high, T = later swing low
 
-SMZ       = sorted(P(.618), P(.826))
 IB or IS  = sorted(P(.618), P(.786))
-OTE       = sorted(P(.786), P(.826))
+SMZ       = sorted(P(.786), P(.826))
+OTE       = P(.826)
 ```
 
 `IB` labels the core of a bullish support leg. `IS` labels the core of a
-bearish resistance leg. IB/IS and OTE are adjacent parts of the wider SMZ; they
-are not separate competing definitions of SMZ.
+bearish resistance leg. IB/IS and SMZ are adjacent zones. OTE is the `.826`
+boundary of SMZ, not another range.
 
 The emitted Fib labels follow the chart geometry:
 
@@ -115,13 +180,12 @@ Fib 1 = S
 ## Current observations and boundaries
 
 For every leg the scanner reports current close relation and current high/low
-overlap for SMZ, IB/IS, and OTE.
+overlap for SMZ and IB/IS.
 
 The state is factual at the scan timestamp:
 
 ```text
 inside-ib / inside-is
-inside-ote-extension
 inside-smz
 between-structural-boundaries
 continuation-confirmed
@@ -168,7 +232,11 @@ normalize consecutive same-kind pivots
 form every adjacent confirmed bullish/bearish leg
 append one qualifying developing leg
 retain recent legs plus latest confirmed leg in each direction
-calculate Fib .618/.786/.826 and nested zones
+build BOS primary legs, macro composites, and developing structural extensions
+replay completed-candle lifecycle and permanently exclude S-invalidated legs
+separate confirmed active sources from developing previews and failed roles
+cluster overlaps and expose strongest display ranges
+calculate Fib .618/.786/.826 and adjacent IB/IS and SMZ zones
 emit current price/zone facts and S/.826/T boundaries
 ```
 

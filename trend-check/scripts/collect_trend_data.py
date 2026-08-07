@@ -32,7 +32,10 @@ def _load_modules(fib_dir: Path, indicator_dir: Path) -> dict[str, Any]:
 
     sys.path.insert(0, str(fib_dir))
     from fib_zones import FibZoneConfig, detect_fib_zones
-    from scan_fib_zones import build_timeframe_dataset
+    from scan_fib_zones import (
+        build_cross_timeframe_active_map,
+        build_timeframe_dataset,
+    )
 
     return {
         "calculate_bx": calculate_bx,
@@ -43,6 +46,7 @@ def _load_modules(fib_dir: Path, indicator_dir: Path) -> dict[str, Any]:
         "FibZoneConfig": FibZoneConfig,
         "detect_fib_zones": detect_fib_zones,
         "build_timeframe_dataset": build_timeframe_dataset,
+        "build_cross_timeframe_active_map": build_cross_timeframe_active_map,
     }
 
 
@@ -337,6 +341,10 @@ def collect(
         )
 
     price = histories["1D"].bars[-1].close
+    fib_active_map = modules["build_cross_timeframe_active_map"](
+        fib_data,
+        price,
+    )
     return {
         "symbol": histories["1D"].symbol,
         "generated_at": datetime.now(timezone.utc),
@@ -345,6 +353,7 @@ def collect(
         "timeframes_used": ["1D", "1W", "1M"],
         "excluded_from_thesis": ["4H"],
         "fib": fib_data,
+        "fib_active_map": fib_active_map,
         "fair_value_bands": _fvb_data(
             modules,
             histories["1W"].bars,

@@ -44,6 +44,12 @@ cyclical bearish correction, not automatically a secular bear market. A weekly
 bull trend inside a monthly bear context is a countertrend recovery, not
 automatically a secular bull market.
 
+Use confirmed `active_map` sources to locate support and resistance within
+those regimes. Do not let a raw invalidated leg or `developing_preview` flip
+the confirmed 1M/1W label. A developing structural extension can describe the
+current move's provisional scope, but completed source-timeframe closes and
+confirmed BOS/FVB evidence still control regime changes.
+
 Use the monthly-configured FVB on the weekly chart as major higher-timeframe
 support or resistance. Its failure raises transition risk but does not replace
 the native 1M structure or flip the secular label by itself.
@@ -74,8 +80,8 @@ For a bearish correction inside a weekly bull structure:
 
 - `shallow`: price remains above both weekly bullish `.618` and a green weekly
   FVB;
-- `testing higher-timeframe support`: price is inside the weekly bullish SMZ/IB
-  or weekly green FVB;
+- `testing higher-timeframe support`: price is inside the weekly bullish IB or
+  deeper SMZ, or inside the weekly green FVB;
 - `deep/under pressure`: a completed weekly close is below the bullish `.826`
   or below the green FVB, but bullish `S` remains intact;
 - primary trend invalidation: a completed weekly close beyond bullish `S` or a
@@ -85,8 +91,8 @@ Mirror the rules for a relief bounce inside a weekly bear structure:
 
 - `shallow`: price remains below both weekly bearish `.618` and a red weekly
   FVB;
-- `testing higher-timeframe resistance`: price is inside the weekly bearish
-  SMZ/IS or weekly red FVB;
+- `testing higher-timeframe resistance`: price is inside the weekly bearish IS
+  or deeper SMZ, or inside the weekly red FVB;
 - `deep/in recovery`: a completed weekly close is above bearish `.826` or above
   the red FVB, but bearish `S` remains intact;
 - primary trend invalidation: a completed weekly close beyond bearish `S` or a

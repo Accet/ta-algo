@@ -40,6 +40,7 @@ LevelRelation = Literal["below", "at-price", "above"]
 LevelStrength = Literal["low", "medium", "high", "critical"]
 TargetSide = Literal["downside", "upside"]
 SwingLegStatus = Literal["confirmed", "developing"]
+SwingLegHierarchy = Literal["tactical", "primary", "macro"]
 
 
 DEFAULT_TIMEFRAME_WEIGHTS: Mapping[str, float] = {
@@ -135,7 +136,6 @@ class FibZone:
     confirmed_at: Hashable
     institutional_zone: tuple[float, float]
     smart_money_zone: tuple[float, float]
-    optimal_entry_zone: tuple[float, float]
     suggested_entry: float
     tight_stop: float
     structural_invalidation: float
@@ -165,6 +165,9 @@ class FibSwingLeg:
     timeframe: str
     direction: Direction
     status: SwingLegStatus
+    hierarchy: SwingLegHierarchy
+    component_count: int
+    confirmed_index: int | None
     start_index: int
     start_at: Hashable
     start_price: float
@@ -178,7 +181,6 @@ class FibSwingLeg:
     distance_atr: float | None
     institutional_zone: tuple[float, float]
     smart_money_zone: tuple[float, float]
-    optimal_entry_zone: tuple[float, float]
     structural_invalidation: float
     continuation_level: float
 
@@ -192,6 +194,7 @@ class DetectionResult:
     pivots: tuple[Pivot, ...]
     breaks_of_structure: tuple[BreakOfStructure, ...]
     swing_legs: tuple[FibSwingLeg, ...]
+    structural_legs: tuple[FibSwingLeg, ...]
     zones: tuple[FibZone, ...]
     current_trend: Direction | None
 
@@ -285,7 +288,6 @@ class _ZoneRuntime:
     confirmed_at: Hashable
     institutional_zone: tuple[float, float]
     smart_money_zone: tuple[float, float]
-    optimal_entry_zone: tuple[float, float]
     suggested_entry: float
     tight_stop: float
     emergency_stop: float
@@ -458,6 +460,25 @@ def detect_fib_zones(
         timeframe,
         resolved_config,
     )
+    structural_legs = _build_structural_legs(
+        zones,
+        pivots,
+        atr,
+        symbol,
+        timeframe,
+        resolved_config,
+    )
+    structural_legs = (
+        *structural_legs,
+        *_build_developing_structural_extensions(
+            bars,
+            swing_legs,
+            atr,
+            symbol,
+            timeframe,
+            resolved_config,
+        ),
+    )
     return DetectionResult(
         symbol=symbol,
         timeframe=timeframe,
@@ -466,6 +487,7 @@ def detect_fib_zones(
         pivots=tuple(pivots),
         breaks_of_structure=tuple(breaks),
         swing_legs=swing_legs,
+        structural_legs=structural_legs,
         zones=zones,
         current_trend=current_trend,
     )
@@ -482,6 +504,13 @@ def _build_swing_legs(
     normalized = _normalize_pivots(pivots)
     legs: list[FibSwingLeg] = []
     for start, end in zip(normalized, normalized[1:]):
+        directional = (
+            start.kind == "low" and end.price > start.price
+        ) or (
+            start.kind == "high" and end.price < start.price
+        )
+        if end.index <= start.index or not directional:
+            continue
         legs.append(
             _make_swing_leg(
                 symbol=symbol,
@@ -493,6 +522,9 @@ def _build_swing_legs(
                 end_confirmed_at=end.confirmed_at,
                 end_atr=end.atr,
                 status="confirmed",
+                hierarchy="tactical",
+                component_count=1,
+                confirmed_index=end.confirmed_index,
                 config=config,
             )
         )
@@ -528,10 +560,186 @@ def _build_swing_legs(
                         end_confirmed_at=None,
                         end_atr=end_atr,
                         status="developing",
+                        hierarchy="tactical",
+                        component_count=1,
+                        confirmed_index=None,
                         config=config,
                     )
                 )
     return tuple(legs)
+
+
+def _build_structural_legs(
+    zones: Sequence[FibZone],
+    pivots: Sequence[Pivot],
+    atr: Sequence[float | None],
+    symbol: str | None,
+    timeframe: str,
+    config: FibZoneConfig,
+) -> tuple[FibSwingLeg, ...]:
+    """Build BOS-backed primary legs and same-direction regime composites.
+
+    Every accepted BOS setup remains available as a primary leg. Consecutive
+    same-direction setups also produce one macro composite that retains the
+    run's protected origin and furthest confirmed target. Keeping both layers
+    avoids forcing a choice between the latest meaningful impulse and the
+    higher-picture move that contains it.
+    """
+
+    if not zones:
+        return ()
+
+    groups: list[list[FibZone]] = []
+    for zone in sorted(zones, key=lambda item: item.confirmed_index):
+        if not groups or groups[-1][-1].direction != zone.direction:
+            groups.append([zone])
+        else:
+            groups[-1].append(zone)
+
+    pivot_by_index_and_kind = {
+        (pivot.index, pivot.kind): pivot for pivot in pivots
+    }
+    legs: list[FibSwingLeg] = []
+    for group in groups:
+        for zone in group:
+            start_kind: PivotKind = (
+                "low" if zone.direction == "bullish" else "high"
+            )
+            start_pivot = pivot_by_index_and_kind.get(
+                (zone.start_index, start_kind)
+            )
+            if start_pivot is None:
+                continue
+            legs.append(
+                _make_swing_leg(
+                    symbol=symbol,
+                    timeframe=timeframe,
+                    start=start_pivot,
+                    end_index=zone.target_index,
+                    end_at=zone.target_at,
+                    end_price=zone.target_price,
+                    end_confirmed_at=zone.confirmed_at,
+                    end_atr=atr[zone.target_index],
+                    status="confirmed",
+                    hierarchy="primary",
+                    component_count=1,
+                    confirmed_index=zone.confirmed_index,
+                    config=config,
+                )
+            )
+
+        if len(group) < 2:
+            continue
+        direction = group[0].direction
+        valid_pairs = [
+            (start_zone, end_zone)
+            for start_zone in group
+            for end_zone in group
+            if start_zone.start_index < end_zone.target_index
+            and (
+                end_zone.target_price > start_zone.start_price
+                if direction == "bullish"
+                else end_zone.target_price < start_zone.start_price
+            )
+        ]
+        if not valid_pairs:
+            continue
+        start_zone, end_zone = max(
+            valid_pairs,
+            key=lambda pair: abs(pair[1].target_price - pair[0].start_price),
+        )
+
+        start_kind = "low" if direction == "bullish" else "high"
+        start_pivot = pivot_by_index_and_kind.get(
+            (start_zone.start_index, start_kind)
+        )
+        if start_pivot is None:
+            continue
+        end_atr = atr[end_zone.target_index]
+        legs.append(
+            _make_swing_leg(
+                symbol=symbol,
+                timeframe=timeframe,
+                start=start_pivot,
+                end_index=end_zone.target_index,
+                end_at=end_zone.target_at,
+                end_price=end_zone.target_price,
+                end_confirmed_at=end_zone.confirmed_at,
+                end_atr=end_atr,
+                status="confirmed",
+                hierarchy="macro",
+                component_count=len(group),
+                confirmed_index=max(zone.confirmed_index for zone in group),
+                config=config,
+            )
+        )
+    return tuple(legs)
+
+
+def _build_developing_structural_extensions(
+    bars: Sequence[OHLCVBar],
+    swing_legs: Sequence[FibSwingLeg],
+    atr: Sequence[float | None],
+    symbol: str | None,
+    timeframe: str,
+    config: FibZoneConfig,
+) -> tuple[FibSwingLeg, ...]:
+    extensions: list[FibSwingLeg] = []
+    for direction in ("bullish", "bearish"):
+        confirmed = [
+            leg
+            for leg in swing_legs
+            if leg.direction == direction
+            and leg.status == "confirmed"
+            and leg.hierarchy == "tactical"
+        ]
+        if not confirmed:
+            continue
+        source = confirmed[-1]
+        candidates = tuple(
+            enumerate(bars[source.end_index + 1 :], source.end_index + 1)
+        )
+        if not candidates:
+            continue
+        if direction == "bullish":
+            end_index, end_bar = max(candidates, key=lambda item: item[1].high)
+            end_price = end_bar.high
+            extends = end_price > source.end_price
+            start_kind: PivotKind = "low"
+        else:
+            end_index, end_bar = min(candidates, key=lambda item: item[1].low)
+            end_price = end_bar.low
+            extends = end_price < source.end_price
+            start_kind = "high"
+        if not extends:
+            continue
+        start = Pivot(
+            kind=start_kind,
+            index=source.start_index,
+            timestamp=source.start_at,
+            price=source.start_price,
+            confirmed_index=source.start_index,
+            confirmed_at=source.start_confirmed_at,
+            atr=atr[source.start_index],
+        )
+        extensions.append(
+            _make_swing_leg(
+                symbol=symbol,
+                timeframe=timeframe,
+                start=start,
+                end_index=end_index,
+                end_at=end_bar.timestamp,
+                end_price=end_price,
+                end_confirmed_at=None,
+                end_atr=atr[end_index],
+                status="developing",
+                hierarchy="primary",
+                component_count=source.component_count,
+                confirmed_index=None,
+                config=config,
+            )
+        )
+    return tuple(extensions)
 
 
 def _normalize_pivots(pivots: Sequence[Pivot]) -> tuple[Pivot, ...]:
@@ -562,20 +770,37 @@ def _make_swing_leg(
     end_confirmed_at: Hashable | None,
     end_atr: float | None,
     status: SwingLegStatus,
+    hierarchy: SwingLegHierarchy,
+    component_count: int,
+    confirmed_index: int | None,
     config: FibZoneConfig,
 ) -> FibSwingLeg:
     direction: Direction = "bullish" if start.kind == "low" else "bearish"
+    if end_index <= start.index:
+        raise ValueError("swing leg target must occur after its starting anchor")
+    if direction == "bullish" and end_price <= start.price:
+        raise ValueError("bullish swing leg target must be above its starting anchor")
+    if direction == "bearish" and end_price >= start.price:
+        raise ValueError("bearish swing leg target must be below its starting anchor")
     p618 = fib_price(start.price, end_price, config.institutional_start)
     p786 = fib_price(start.price, end_price, config.smart_money_start)
     p826 = fib_price(start.price, end_price, config.smart_money_end)
     distance = abs(end_price - start.price)
     reference_atr = end_atr or start.atr
+    leg_prefix = (
+        f"{timeframe}-{direction}"
+        if hierarchy == "tactical"
+        else f"{timeframe}-{hierarchy}-{direction}"
+    )
     return FibSwingLeg(
-        id=f"{timeframe}-{direction}-{start.index}-{end_index}-{status}",
+        id=f"{leg_prefix}-{start.index}-{end_index}-{status}",
         symbol=symbol,
         timeframe=timeframe,
         direction=direction,
         status=status,
+        hierarchy=hierarchy,
+        component_count=component_count,
+        confirmed_index=confirmed_index,
         start_index=start.index,
         start_at=start.timestamp,
         start_price=start.price,
@@ -588,8 +813,7 @@ def _make_swing_leg(
         distance_percent=(distance / start.price * 100.0 if start.price else float("inf")),
         distance_atr=(None if reference_atr is None else distance / reference_atr),
         institutional_zone=tuple(sorted((p618, p786))),
-        smart_money_zone=tuple(sorted((p618, p826))),
-        optimal_entry_zone=tuple(sorted((p786, p826))),
+        smart_money_zone=tuple(sorted((p786, p826))),
         structural_invalidation=start.price,
         continuation_level=end_price,
     )
@@ -1123,9 +1347,19 @@ def _valid_target(
 ) -> bool:
     start = bos.anchor_pivot
     if bos.direction == "bullish":
-        directional = target.kind == "high" and target.price > bos.broken_pivot.price
+        directional = (
+            target.kind == "high"
+            and target.index > start.index
+            and target.price > bos.broken_pivot.price
+            and target.price > start.price
+        )
     else:
-        directional = target.kind == "low" and target.price < bos.broken_pivot.price
+        directional = (
+            target.kind == "low"
+            and target.index > start.index
+            and target.price < bos.broken_pivot.price
+            and target.price < start.price
+        )
     minimum_atr = target.atr or bos.atr
     enough_excursion = (
         abs(target.price - start.price) >= config.minimum_swing_atr * minimum_atr
@@ -1149,8 +1383,7 @@ def _make_zone(
     p786 = fib_price(start_price, target_price, config.smart_money_start)
     p826 = fib_price(start_price, target_price, config.smart_money_end)
     institutional = tuple(sorted((p618, p786)))
-    smart_money = tuple(sorted((p618, p826)))
-    optimal_entry = tuple(sorted((p786, p826)))
+    smart_money = tuple(sorted((p786, p826)))
     entry = (p786 + p826) / 2.0
     tight_risk = abs(entry - p826)
     structural_risk = abs(entry - start_price)
@@ -1172,7 +1405,6 @@ def _make_zone(
         confirmed_at=confirmed_at,
         institutional_zone=(institutional[0], institutional[1]),
         smart_money_zone=(smart_money[0], smart_money[1]),
-        optimal_entry_zone=(optimal_entry[0], optimal_entry[1]),
         suggested_entry=entry,
         tight_stop=p826,
         emergency_stop=emergency,
@@ -1242,10 +1474,9 @@ def _evaluate_zone(runtime: _ZoneRuntime, bar: OHLCVBar, index: int) -> None:
         bar.low, bar.high, runtime.institutional_zone
     )
     smart_overlap = _overlaps(bar.low, bar.high, runtime.smart_money_zone)
-    optimal_overlap = _overlaps(bar.low, bar.high, runtime.optimal_entry_zone)
     if institutional_overlap and runtime.institutional_touched_at is None:
         runtime.institutional_touched_at = bar.timestamp
-    if optimal_overlap and runtime.entry_touched_at is None:
+    if smart_overlap and runtime.entry_touched_at is None:
         runtime.entry_touched_at = bar.timestamp
         runtime.entry_touched_index = index
 
@@ -1266,12 +1497,12 @@ def _evaluate_zone(runtime: _ZoneRuntime, bar: OHLCVBar, index: int) -> None:
         runtime.current_reason_codes = ("TARGET_REACHED",)
         return
 
-    if optimal_overlap:
+    if smart_overlap:
         runtime.recommendation = "long" if runtime.direction == "bullish" else "short"
-        reasons.append("PRICE_IN_OPTIMAL_ENTRY_EXTENSION")
-    elif smart_overlap:
-        runtime.recommendation = "watch"
         reasons.append("PRICE_IN_SMART_MONEY_ZONE")
+    elif institutional_overlap:
+        runtime.recommendation = "watch"
+        reasons.append("PRICE_IN_INSTITUTIONAL_ZONE")
     else:
         reasons.append("PRICE_OUTSIDE_ENTRY_ZONES")
     runtime.current_reason_codes = tuple(reasons)
@@ -1327,7 +1558,6 @@ def _freeze_zone(runtime: _ZoneRuntime) -> FibZone:
         confirmed_at=runtime.confirmed_at,
         institutional_zone=runtime.institutional_zone,
         smart_money_zone=runtime.smart_money_zone,
-        optimal_entry_zone=runtime.optimal_entry_zone,
         suggested_entry=runtime.suggested_entry,
         tight_stop=runtime.tight_stop,
         structural_invalidation=runtime.start.price,

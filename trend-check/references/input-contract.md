@@ -6,123 +6,128 @@
 python3 trend-check/scripts/collect_trend_data.py NASDAQ:IREN
 ```
 
-Use `--adjustment dividends` only when the chart has dividend adjustment
-enabled. The collector uses the validated raw TradingView client and excludes
-4H from the thesis.
+Use `--adjustment dividends` only when the chart uses dividend adjustment.
+Price data comes from the repository's raw TradingView history client, not
+Yahoo. The collector requests exact 1D, 1W, and 1M series.
 
-## Required data
-
-### Fib structure
-
-Require `1D`, `1W`, and `1M` records. For each timeframe require:
-
-- deterministic `active_map` with confirmed sources, support/resistance
-  clusters, role transitions, conflicts, exclusions, and developing preview;
-- tactical, primary BOS, and macro structural hierarchy;
-- current OHLCV and `last_bar_may_be_open`;
-- latest confirmed bullish and bearish legs;
-- current developing leg, when present;
-- S/T anchors and confirmation timestamps;
-- Fib `.618/.786/.826`, IB/IS `.618–.786`, SMZ `.786–.826`, and the `.826`
-  OTE line;
-- current close and wick relation to each zone;
-- `.826` deep-zone failure, `S` structural invalidation, and `T` continuation.
-
-Interpret Fib `0` as ending anchor `T`. A bearish leg's `T` is a possible
-downside target only after intervening support fails.
-
-Use top-level `fib_active_map` for the immediate multi-timeframe map. Use a
-cluster's `display_ranges` as the strongest overlap for analysis/charting and
-retain `range` only to disclose the full connected union. Identical
-direction/S/T anchors across timeframes are already deduplicated. Do not count
-or revive structurally invalidated sources from raw history.
-
-Keep `developing_preview` separate. It may show a current tactical or
-structural continuation that is visually relevant, but its endpoint can still
-move. Treat `role_transitions` as failed support overhead or reclaimed
-resistance below, not as active zones in their original role.
-
-### Fair Value Bands
-
-Use the validated profile:
-
-```text
-OHLC4, SMA 33, width 1/1, Cross, up Low, down High
-```
+## Required fields
 
 Require:
 
-- native weekly confirmed and developing states;
-- monthly-configured FVB projected on the weekly chart using confirmed monthly
-  input;
-- native monthly confirmed and developing states for thesis context;
-- color/direction, lower threshold, basis, upper threshold, and price relation.
+- snapshot timestamp, adjustment, current price, and `last_bar_may_be_open`;
+- `data_quality.passed=true`; malformed weekly role evidence blocks a
+  recommendation;
+- `fib_active_map.analysis_hierarchy` with
+  `weekly_structure_ancestry.bullish/bearish.{macro,trend,internal}`, strict
+  weekly confidence slots, ordered decision-pruned `weekly_internal.active`,
+  diagnostic `weekly_internal.suppressed`,
+  `daily_tactical.bullish/bearish`, and monthly context;
+- `macro_context.weekly_external` with `decision_usage`, plus top-level
+  `suppressed_sources` for debug provenance;
+- exact confirmed `S`, `T`, SMZ `.618–.786`, IB/IS `.786–.826`, `.826`, and
+  structural invalidation `S` for every populated slot;
+- `signal`, `entry_confirmation`, and three distinct `risk_levels`;
+- ordered support/resistance clusters, conflicts, and decision surface;
+- state-only `extension_state` records with no numeric provisional anchors;
+- completed daily pivot and break-of-structure events used by the collector to
+  confirm reactions, including `latest_completed_bar` for signal freshness.
 
-Treat `lower_threshold_boosted..upper_threshold_boosted` as the active FVB
-band. Treat `upper_1..3` and `lower_1..3` as secondary deviation targets, not
-the primary support/resistance band.
+Use 1W external structure as the governing cycle, 1W internal structures as
+parallel corrective/continuation legs, and 1D as tactical confirmation. Treat
+1M Fib zones as non-actionable by default; its confirmed direction is secular
+context only. Do not use 4H, FVB, BX, or volume in this workflow.
 
-Direction mapping:
+Weekly macro sources use the strict wick-fractal confirmation, default three
+completed candles on each side. Weekly trend sources require a separate
+two-left/two-right wick-fractal `role_confirmation` inside the 104-week
+decision lookback; that detector cannot rerank macro. Nested weekly internal
+sources carry `anchor_method=weekly-close-confirmed-wick-extremes` plus
+`validation.S/T`.
+Their completed closes validate a turn with one candle on each side; their Fib
+coordinates are the wick extremes from the candidate/confirmation window.
+Keep both facts and never promote a nested source into a null strict slot.
+After confirmation, the first completed weekly close beyond the internal
+`S.validation_close` close-invalidates that role. This is independent from the
+later Fib-origin invalidation rule at the wick `S`.
+
+Weekly internal and daily tactical records have independent lifecycle rules.
+An identical wick `S/T` pair can therefore be absent from weekly ancestry while
+remaining present under `daily_tactical`. Consumers must label the surviving
+record as daily only and must not infer weekly confluence from matching prices.
+
+## Lifecycle contract
+
+Only a confirmed active anchor may emit zones. The active map must enforce:
 
 ```text
-+1 = green
--1 = red
- 0 = uninitialized
+candidate           hidden
+confirmed/active    zones emitted
+endpoint broken     old zones removed immediately
+extending           state only; replacement endpoint hidden
+deep-zone failed    .826 failed; S may remain valid
+invalidated         source-timeframe close beyond S; zones removed
+close-invalidated   internal weekly close beyond S validation close; role and zones removed
+consumed            farther confirmed T from same S replaced it; diagnostic only
+decision-superseded older weekly internal S shares direction and T with a
+                    later protected S; diagnostic until the newer S fails
 ```
 
-### Monthly BX
+Consumed, endpoint-broken, provisional, and invalidated legs cannot count as
+confluence. `anchor_candidates`, raw legs, and structural legs are diagnostics;
+the skill must not use them to override `analysis_hierarchy`. Retained nested
+sources inside `analysis_hierarchy.weekly_internal.nested/active` are
+actionable hierarchy data, not raw diagnostics. `suppressed_sources` and
+`weekly_internal.suppressed` never supply a zone, signal, conflict, or
+confluence fact to the skill in that internal scope. If the same source also
+appears under `macro_context`, evaluate that external role independently.
+`weekly_internal.active` can therefore contain a structurally active source
+whose old zone is `deep-breached`; preserve its `S` invalidation context but do
+not present the failed zone as current support/resistance. Reclaim restoration
+is progressive and close-based: `.826`=`ib-reclaimed`, `.786`=`smz-reclaimed`,
+and `.618`=`fully-reclaimed`. Preserve the exact stage and do not equate a
+partial reclaim with pristine support/resistance.
+Do not emit `extending` after a historical `T` break unless a current
+unconfirmed replacement endpoint exists.
 
-Use the validated `5/20/5`, `20/5`, T3 `5, 0.7` configuration. Require the
-last completed month and current developing month separately:
+The external weekly source is always retained as trend context. It enters
+`sources` and the immediate support/resistance map only when
+`decision_usage.decision_eligible=true`: the current bar is testing its zone,
+or no intact same-direction weekly internal zone remains.
 
-- short, long, and T3 values;
-- sign and one-/three-period change;
-- zero-cross direction;
-- histogram state.
+## Signal contract
+
+Bullish stages:
 
 ```text
-bright_green = short > 0 and rising  = buyer pressure rising
-dark_green   = short > 0 and falling = buyer pressure weakening
-light_red    = short <= 0 and rising = seller pressure weakening
-dark_red     = short <= 0 and falling = seller pressure rising
+STRONG_SUPPORT_REACHED   current bar entered bullish SMZ
+IB_ENTRY_WATCH           current bar reached deeper bullish IB
+BUY_CONFIRMED            confirmed 1D reaction low plus completed break above lower high
+SUPPORT_ZONE_FAILED      completed parent-timeframe close beyond .826
+BULL_STRUCTURE_INVALIDATED completed parent-timeframe close beyond S
 ```
 
-Use `short` for cyclical pressure and `long` for slower background bias.
+Bearish stages mirror them with `STRONG_RESISTANCE_REACHED`, `IS_ENTRY_WATCH`,
+`TRIM_OR_SHORT_CONFIRMED`, `RESISTANCE_ZONE_FAILED`, and
+`BEAR_STRUCTURE_INVALIDATED`. Open-bar touch stages carry `provisional=true`.
+`entry_confirmation.confirmed` may remain true historically;
+`entry_confirmation.is_current_trigger` must also be true for the confirmed
+label to be an active signal.
 
-### Volume
+## Position state
 
-Use completed 1D bars. Require:
+Position facts come only from the user: direction, average entry, and intended
+risk timeframe. When any is missing, provide prospective long and short plans
+and do not claim `HOLD`, `ADD`, `REDUCE`, or `EXIT`.
 
-- latest completed daily volume;
-- ratio to the prior 20 completed-day median;
-- four-day price and volume direction;
-- current-day volume separately marked provisional.
-
-The collector labels ratio `<0.8` low and `>1.2` high. These are explicit
-heuristics, not course facts. Never compare an incomplete day's raw volume to a
-full-day baseline unless it is time-normalized.
-
-### Position state
-
-Position state is supplied by the user, not inferred from market data. Accept:
-
-- direction: `flat`, `long`, `short`, or `unknown`;
-- average entry price;
-- intended risk timeframe, normally `1D` or `1W`;
-- optional prior add prices and user-defined hard-risk constraint.
-
-Position size is not required to identify price levels. Do not invent it. When
-direction, average entry, or risk timeframe is missing, state what is missing
-and provide prospective long and short plans instead of a `HOLD`, `ADD`,
-`REDUCE`, or `EXIT` instruction.
+Execution preference may also come from the user. This skill defaults to
+`location-first`; use `confirmation-first` only when requested. Optional ATR or
+beta inputs may adjust an execution buffer, but they never select anchors or
+change the Fib trend. When no volatility input is available, report the exact
+unbuffered structural boundary and do not fabricate a delta.
 
 ## Data quality gates
 
-Stop short of a recommendation and report the missing evidence when:
-
-- adjustment/session differs across inputs;
-- one of 1D/1W/1M is missing;
-- FVB configuration differs from the validated profile;
-- monthly BX has insufficient warm-up;
-- a claimed confirmation comes only from an open candle;
-- exact zone anchors cannot be identified.
+Stop short of a recommendation when `data_quality.passed=false`,
+adjustment/session differs across inputs, 1D or 1W is missing,
+`analysis_hierarchy` conflicts with its active sources, or the claimed
+confirmation comes only from an unfinished candle.

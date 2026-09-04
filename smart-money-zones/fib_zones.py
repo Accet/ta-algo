@@ -50,8 +50,8 @@ DEFAULT_TIMEFRAME_WEIGHTS: Mapping[str, float] = {
     "1M": 4.0,
 }
 DEFAULT_LAYER_WEIGHTS: Mapping[LevelLayer, float] = {
-    "institutional": 1.0,
-    "smart-money": 1.25,
+    "institutional": 1.25,
+    "smart-money": 1.0,
 }
 
 
@@ -71,9 +71,9 @@ class FibZoneConfig:
     atr_length: int = 14
     minimum_swing_atr: float = 1.5
     bos_atr_buffer: float = 0.1
-    institutional_start: float = 0.618
-    smart_money_start: float = 0.786
-    smart_money_end: float = 0.826
+    smart_money_start: float = 0.618
+    institutional_start: float = 0.786
+    institutional_end: float = 0.826
     emergency_stop_percent: float = 0.10
 
     def __post_init__(self) -> None:
@@ -84,9 +84,9 @@ class FibZoneConfig:
         if self.minimum_swing_atr < 0 or self.bos_atr_buffer < 0:
             raise ValueError("ATR multipliers cannot be negative")
         levels = (
-            self.institutional_start,
             self.smart_money_start,
-            self.smart_money_end,
+            self.institutional_start,
+            self.institutional_end,
         )
         if not 0 < levels[0] < levels[1] < levels[2] < 1:
             raise ValueError("zone levels must increase strictly between 0 and 1")
@@ -149,6 +149,7 @@ class FibZone:
     reason_codes: tuple[str, ...]
     last_evaluated_index: int
     last_evaluated_at: Hashable
+    smart_money_touched_at: Hashable | None
     institutional_touched_at: Hashable | None
     entry_touched_at: Hashable | None
     tight_stop_breached_at: Hashable | None
@@ -293,6 +294,7 @@ class _ZoneRuntime:
     emergency_stop: float
     reward_to_risk: float
     structural_reward_to_risk: float
+    smart_money_touched_at: Hashable | None = None
     institutional_touched_at: Hashable | None = None
     entry_touched_at: Hashable | None = None
     entry_touched_index: int | None = None
@@ -782,9 +784,9 @@ def _make_swing_leg(
         raise ValueError("bullish swing leg target must be above its starting anchor")
     if direction == "bearish" and end_price >= start.price:
         raise ValueError("bearish swing leg target must be below its starting anchor")
-    p618 = fib_price(start.price, end_price, config.institutional_start)
-    p786 = fib_price(start.price, end_price, config.smart_money_start)
-    p826 = fib_price(start.price, end_price, config.smart_money_end)
+    p618 = fib_price(start.price, end_price, config.smart_money_start)
+    p786 = fib_price(start.price, end_price, config.institutional_start)
+    p826 = fib_price(start.price, end_price, config.institutional_end)
     distance = abs(end_price - start.price)
     reference_atr = end_atr or start.atr
     leg_prefix = (
@@ -812,8 +814,8 @@ def _make_swing_leg(
         distance=distance,
         distance_percent=(distance / start.price * 100.0 if start.price else float("inf")),
         distance_atr=(None if reference_atr is None else distance / reference_atr),
-        institutional_zone=tuple(sorted((p618, p786))),
-        smart_money_zone=tuple(sorted((p786, p826))),
+        institutional_zone=tuple(sorted((p786, p826))),
+        smart_money_zone=tuple(sorted((p618, p786))),
         structural_invalidation=start.price,
         continuation_level=end_price,
     )
@@ -1379,11 +1381,11 @@ def _make_zone(
 ) -> _ZoneRuntime:
     start_price = bos.anchor_pivot.price
     target_price = target.price
-    p618 = fib_price(start_price, target_price, config.institutional_start)
-    p786 = fib_price(start_price, target_price, config.smart_money_start)
-    p826 = fib_price(start_price, target_price, config.smart_money_end)
-    institutional = tuple(sorted((p618, p786)))
-    smart_money = tuple(sorted((p786, p826)))
+    p618 = fib_price(start_price, target_price, config.smart_money_start)
+    p786 = fib_price(start_price, target_price, config.institutional_start)
+    p826 = fib_price(start_price, target_price, config.institutional_end)
+    smart_money = tuple(sorted((p618, p786)))
+    institutional = tuple(sorted((p786, p826)))
     entry = (p786 + p826) / 2.0
     tight_risk = abs(entry - p826)
     structural_risk = abs(entry - start_price)
@@ -1474,9 +1476,11 @@ def _evaluate_zone(runtime: _ZoneRuntime, bar: OHLCVBar, index: int) -> None:
         bar.low, bar.high, runtime.institutional_zone
     )
     smart_overlap = _overlaps(bar.low, bar.high, runtime.smart_money_zone)
+    if smart_overlap and runtime.smart_money_touched_at is None:
+        runtime.smart_money_touched_at = bar.timestamp
     if institutional_overlap and runtime.institutional_touched_at is None:
         runtime.institutional_touched_at = bar.timestamp
-    if smart_overlap and runtime.entry_touched_at is None:
+    if institutional_overlap and runtime.entry_touched_at is None:
         runtime.entry_touched_at = bar.timestamp
         runtime.entry_touched_index = index
 
@@ -1497,12 +1501,12 @@ def _evaluate_zone(runtime: _ZoneRuntime, bar: OHLCVBar, index: int) -> None:
         runtime.current_reason_codes = ("TARGET_REACHED",)
         return
 
-    if smart_overlap:
+    if institutional_overlap:
         runtime.recommendation = "long" if runtime.direction == "bullish" else "short"
-        reasons.append("PRICE_IN_SMART_MONEY_ZONE")
-    elif institutional_overlap:
-        runtime.recommendation = "watch"
         reasons.append("PRICE_IN_INSTITUTIONAL_ZONE")
+    elif smart_overlap:
+        runtime.recommendation = "watch"
+        reasons.append("PRICE_IN_SMART_MONEY_ZONE")
     else:
         reasons.append("PRICE_OUTSIDE_ENTRY_ZONES")
     runtime.current_reason_codes = tuple(reasons)
@@ -1571,6 +1575,7 @@ def _freeze_zone(runtime: _ZoneRuntime) -> FibZone:
         reason_codes=runtime.current_reason_codes,
         last_evaluated_index=runtime.last_evaluated_index,
         last_evaluated_at=runtime.last_evaluated_at,
+        smart_money_touched_at=runtime.smart_money_touched_at,
         institutional_touched_at=runtime.institutional_touched_at,
         entry_touched_at=runtime.entry_touched_at,
         tight_stop_breached_at=runtime.tight_stop_breached_at,

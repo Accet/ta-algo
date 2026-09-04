@@ -11,13 +11,13 @@ extracted frames are intentionally not included in this repository.
 
 ## Executive summary
 
-The method is a market-structure pullback strategy. It first identifies the active trend and a break of structure (BOS), draws a Fibonacci retracement across the latest completed directional leg, and waits for price to retrace into one of two deep-Fibonacci zones:
+The method is a market-structure pullback strategy. It first identifies the active trend and a break of structure (BOS), draws a Fibonacci retracement across the latest completed directional leg, and waits for price to retrace into one of two adjacent deep-Fibonacci zones:
 
-- Smart Money Zone: 0.618–0.826, shown as the wider outer rectangle
-- Institutional buying/selling core: 0.618–0.786, nested inside the SMZ
-- Optimal-entry/deep extension: 0.786–0.826, the visible remainder of the SMZ
+- Smart Money Zone: 0.618–0.786, the wider zone
+- Institutional buying/selling zone: 0.786–0.826, the narrower/deeper zone
+- Optimal Trade Entry: the 0.826 boundary, not a third zone
 
-The opposite swing extreme is the initial target. The videos describe two stop models: a wider structural stop beyond the starting swing, or a tighter candle-close stop beyond the 0.826 edge of the smart-money zone. BX buy/sell pressure is used as a discretionary confirmation and for managing the second half of a position.
+The opposite swing extreme is the initial target. The videos describe two stop models: a wider structural stop beyond the starting swing, or a tighter candle-close stop beyond the 0.826 edge of the institutional zone. BX buy/sell pressure is used as a discretionary confirmation and for managing the second half of a position.
 
 ## Market-structure rules
 
@@ -84,16 +84,16 @@ This produces the correct mirrored behavior:
 ## Zones
 
 ```text
-smartMoneyZone    = prices between P(0.618) and P(0.826)
-institutionalCore = prices between P(0.618) and P(0.786)
-optimalExtension  = prices between P(0.786) and P(0.826)
+smartMoneyZone    = prices between P(0.618) and P(0.786)
+institutionalZone = prices between P(0.786) and P(0.826)
+optimalTradeEntry = P(0.826)
 ```
 
-The rectangles are nested. In the bearish lecture frame, the transparent
-purple Smart Money rectangle spans the full range; the red Institutional
-Selling rectangle overlays its `.618–.786` portion, leaving only the purple
-`.786–.826` strip visibly unobscured. The previous notes incorrectly treated
-that visible strip as the entire SMZ.
+The rectangles are adjacent, not nested. The course terminology assigns the
+wider `.618–.786` rectangle to Smart Money and the narrower/deeper
+`.786–.826` rectangle to Institutional Selling or Institutional Buying.
+`frames/03-buy-zones.png` mirrors the same geometry below price for the bullish
+case. The combined `.618–.826` entry area is not itself a third zone.
 
 For a bearish setup these are institutional selling zones. For a bullish setup they become institutional buying zones.
 
@@ -107,9 +107,9 @@ The instructor says the conventional golden pocket is 0.5–0.618, but deliberat
 2. Select the most recent meaningful swing high `S` and swing low `T`.
 3. Draw the Fib from high to low.
 4. Wait for price to retrace upward.
-5. Treat 0.618–0.786 as the institutional selling zone.
-6. Treat 0.618–0.826 as the wider SMZ; 0.786–0.826 is its deepest/optimal
-   extension.
+5. Treat 0.618–0.786 as the wider Smart Money resistance zone.
+6. Treat 0.786–0.826 as the narrower Institutional Selling zone, with 0.826 as the Optimal Trade
+   Entry boundary.
 7. Invalidate above the starting swing/high.
 8. Target the equal low or a lower low near `T`.
 
@@ -119,9 +119,9 @@ The instructor says the conventional golden pocket is 0.5–0.618, but deliberat
 2. Select the most recent meaningful swing low `S` and swing high `T`.
 3. Draw the Fib from low to high.
 4. Wait for price to retrace downward.
-5. Treat 0.618–0.786 as the institutional buying zone.
-6. Treat 0.618–0.826 as the wider SMZ; 0.786–0.826 is its deepest/optimal
-   extension.
+5. Treat 0.618–0.786 as the wider Smart Money support zone.
+6. Treat 0.786–0.826 as the narrower Institutional Buying zone, with 0.826 as the Optimal Trade
+   Entry boundary.
 7. Invalidate below the starting swing/low.
 8. Target the equal high or a higher high near `T`.
 
@@ -138,7 +138,7 @@ No retracement into the zone means no trade; the instructor explicitly accepts m
 
 ### Tight candle-close stop
 
-- Only enter inside the 0.786–0.826 smart-money zone.
+- Only enter inside the 0.786–0.826 institutional buying/selling zone.
 - For a short, exit when the selected-timeframe candle closes above the outer 0.826 boundary.
 - For a long, exit when the selected-timeframe candle closes below the outer 0.826 boundary.
 - Keep the target at the prior equal high/low.
@@ -187,7 +187,7 @@ Objective enough to encode:
 - Fibonacci calculations
 - Zone boundaries
 - Stop and target placement relative to the selected swing pair
-- Tight stop at a candle close beyond the 0.826 smart-money boundary
+- Tight stop at a candle close beyond the 0.826 institutional boundary
 - No-trade when price never enters the entry zone
 
 Not fully specified by these videos:

@@ -1,226 +1,171 @@
-# Trend-check decision framework
+# Fibonacci decision framework
 
-## Roles of the evidence
-
-```text
-Fib     = location, targets, failure boundary, structural invalidation
-FVB     = regime and dynamic support/resistance band
-BX      = buyer/seller pressure and stage of the move
-Volume  = participation quality
-```
-
-Do not let BX or volume move a Fib anchor. Do not let a Fib touch override an
-opposing higher-timeframe FVB regime without confirmation.
-
-## Zone interpretation
-
-- Bullish Fib IB `.618–.786` and deeper SMZ `.786–.826` below price: potential
-  support.
-- Bearish Fib IS `.618–.786` and deeper SMZ `.786–.826` above price: potential
-  resistance.
-- OTE is the `.826` boundary of SMZ, not a third range.
-- Green FVB below/around price: dynamic support candidate.
-- Red FVB above/around price: dynamic resistance candidate.
-- A reclaimed red band or failed green band changes its immediate role; always
-  state price relation.
-
-Report exact intersections. Classify confluence without probability:
+## Zone roles
 
 ```text
-single       one independent zone source
-confluence   two independent sources overlap
-major        three or more sources across at least two timeframes overlap
+bullish SMZ .618-.786   strong support location
+bullish IB  .786-.826   deeper entry-watch location
+bearish SMZ .618-.786   strong resistance location
+bearish IS  .786-.826   deeper trim/short-watch location
+.826                    zone failure on completed parent-timeframe close
+S                       structural invalidation on completed parent-timeframe close
+T / Fib 0               continuation level or later target
 ```
 
-Adjacent IB/IS and SMZ from the same leg count as one source.
+After a prior `.826` failure, restoration is progressive on completed source-
+timeframe closes: `.826`=`ib-reclaimed`, `.786`=`smz-reclaimed`, and
+`.618`=`fully-reclaimed`. These stages restore the directional role with
+increasing confidence; they do not erase the recorded failure history.
 
-Read the collector's deterministic `fib_active_map` directly:
+The wider SMZ and adjacent deeper IB/IS belong to one anchor and count as one
+source. Read weekly roles only from the independent confirmation layers: macro
+3/3 wick, trend 2/2 wick, and internal 1/1 completed-close validation with wick
+Fib coordinates. A nested source never fills an empty strict slot.
+Same-direction internal anchors sharing `T` count as one decision family,
+represented by the latest protected `S`. Confluence counts only unique records in
+`fib_active_map.sources`; macro-context and suppressed sources are excluded
+unless the external source is explicitly promoted. Use cluster
+`decision_overlap` for the exact segment nearest price and `zone_overlaps` to
+name whether each contributor is SMZ or IB/IS. `display_ranges` is the strongest
+source-level fallback; `range` is only the auditable connected union.
 
-- confirmed `supports` and `resistances` are the decision surface;
-- `display_ranges` are the strongest simultaneous overlaps;
-- `range` is the full connected union and may contain weaker gaps;
-- `role_transitions` no longer have their original support/resistance role;
-- `developing_preview` is provisional and cannot confirm an action.
+Matching prices do not automatically create multi-timeframe confluence. If a
+wick `S/T` pair remains active under `daily_tactical` after its weekly internal
+record was close-invalidated, report the daily zones and lifecycle normally but
+do not call them weekly support/resistance or count them as weekly confirmation.
 
-Do not reconstruct an anchor from raw bars or select an excluded historical
-leg in the skill. If the active map is missing or internally inconsistent,
-stop short of a recommendation and report a datasource error.
+## Execution styles
 
-## Higher-timeframe regime matrix
+Use `location-first` unless the user asks for a confirmation-first plan:
 
-| Weekly FVB | Monthly FVB | Confirmed monthly BX | Interpretation |
-|---|---|---|---|
-| Green | Green | Positive and rising | Aligned expansion; pullbacks toward green FVB/Fib support are bounce candidates. |
-| Green | Green | Positive but falling | Bullish regime with maturing pressure; correction risk is increasing. |
-| Green | Red | Any | Weekly countertrend rally inside monthly resistance until monthly band is reclaimed. |
-| Red | Red | Negative and falling | Aligned downtrend; rallies into red FVB plus bearish Fib are rejection candidates. |
-| Red | Green | Negative and falling | Correction within a longer bullish regime, but sellers still control the current phase. |
-| Red | Green | Negative and rising | Bottoming candidate only near monthly-green/Fib support; require a daily reclaim or reversal. |
-| Red | Green | Crosses positive and rises | Early recovery candidate; require weekly FVB improvement or resistance-band reclaim. |
+- **Location-first:** treat a test of a confirmed active SMZ as an anticipatory
+  starter location and deeper SMZ/IB or SMZ/IS as the preferred entry/add
+  location. A reversal break is not required, but a specific failure boundary
+  and adequate reward to the next opposing zone are required.
+- **Confirmation-first:** wait for the confirmed daily reaction pivot and
+  break of structure before entry.
+- **Staged:** enter partially at the location and reserve a later tranche for a
+  confirmed reaction. Never prescribe tranche sizes unless the user supplies
+  them.
 
-When confirmed and developing states disagree, use the confirmed state for the
-thesis and label the developing state as a preview.
+A `ZONE_LONG` or `ZONE_SHORT` is a valid location call, not a claim that the
+reversal is confirmed. Grade it using source freshness, weekly hierarchy,
+confluence, distance to opposing structure, and whether the selected failure
+rule remains intact.
 
-## Resistance and rejection path
+## Long path
 
-Issue `WATCH_REJECTION` when all location facts hold:
+1. Identify the nearest decision-active bullish internal, then trend, weekly
+   support from `weekly_structure_ancestry`, plus daily tactical support.
+   Include macro support only when its `decision_usage` promotes it; otherwise
+   retain it as macro invalidation context.
+2. On first SMZ entry, report `STRONG_SUPPORT_REACHED`; in location-first mode
+   this can become `ZONE_LONG`. On deeper SMZ/IB entry, increase the location
+   quality and treat it as the preferred entry/add area. If the bar is open,
+   mark the location provisional.
+3. Keep `BUY_CONFIRMED` separate: a daily reaction low confirmed by the
+   configured right-side candles, followed by a completed daily break above
+   the relevant lower high. For a confirmation entry, require that break to be
+   the latest completed daily bar; do not act on `historical-confirmation`.
+4. For location entry risk, show the selected leg `S` and the governing weekly
+   `.826`. The default swing rule is two consecutive completed daily closes
+   below that weekly `.826`; use a supplied/computable volatility buffer when
+   available. After a reaction confirms, also show it as the tactical stop.
+   Report parent `S` separately as structural invalidation.
+5. Order targets upward: nearest bearish SMZ/IS, next independent resistance,
+   then bullish `T` only after intervening resistance resolves.
+6. In location-first mode, add at a newly reached deeper SMZ/IB or a repeated
+   defended test while the chosen parent structure and stop remain valid. A
+   confirmed higher-support hold is another add route. Use breakout/retest only
+   as a later continuation add when room remains before resistance; do not make
+   it the default add.
+7. Trim at named resistance/target zones. Exit tactically when the confirmed
+   reaction low fails; exit the parent thesis on the selected `.826` or `S`
+   rule according to the supplied risk horizon.
 
-1. price is rising toward or inside bearish IS or the deeper bearish SMZ, or a
-   red FVB band;
-2. the zone overlaps another weekly/monthly source or sits in the direction of
-   the higher-timeframe regime;
-3. completed-day volume is low/falling, or BX buyer pressure is weakening.
+## Short path
 
-Low volume means the approach lacks participation; it does not prove rejection.
+Mirror the long path:
 
-Advance to `CONDITIONAL_SHORT` only after a completed daily rejection event,
-such as:
+1. map decision-active bearish internal, then trend, resistance from
+   `weekly_structure_ancestry`; include macro resistance only when its
+   `decision_usage` promotes it;
+2. `STRONG_RESISTANCE_REACHED` at SMZ can become `ZONE_SHORT` in
+   location-first mode; deeper SMZ/IS is the preferred entry/add location;
+3. keep `TRIM_OR_SHORT_CONFIRMED` separate: confirmed daily reaction high plus
+   a completed break below the relevant higher low, with
+   `is_current_trigger=true` for a confirmation short;
+4. for location risk, show the selected leg `S`, bearish weekly `.826`, and the
+   chosen consecutive-close/buffer rule; after reaction confirmation also show
+   the daily high as tactical stop;
+5. target each lower bullish support in order before using bearish `T`;
+6. add at a newly reached deeper SMZ/IS or repeated defended resistance in
+   location-first mode; breakdown/retest is a secondary continuation add only
+   when reward remains;
+7. cover/trim at named supports and exit on the selected failure rule.
 
-- wick/close enters resistance and the candle closes back below its lower
-  boundary;
-- price closes below a clearly named daily reversal level after the touch;
-- red FVB remains overhead and BX does not turn materially upward.
+## Signal-to-action mapping
 
-List downside levels in order:
+| Datasource stage | Flat/unknown position | Existing position |
+|---|---|---|
+| No zone nearby | `WAIT` | Hold only if its supplied structure is valid |
+| Strong SMZ reached | `ZONE_LONG`/`ZONE_SHORT` in location-first; watch in confirmation-first | Location add candidate only when position and risk facts are supplied |
+| Deeper IB/IS reached | Preferred `ZONE_LONG`/`ZONE_SHORT` location | Preferred location add candidate while the selected failure rule remains intact |
+| Daily confirmation completed | `CONDITIONAL_LONG` or `CONDITIONAL_SHORT` | Entry/add only if reward remains before next zone |
+| `.826` failed | Downgrade that setup | Apply the chosen zone-failure rule |
+| `S` failed | Structure invalidated | Exit that structure's thesis |
 
-1. nearest bullish Fib/FVB support;
-2. next lower confluence band;
-3. bearish Fib `0=T` only if intervening supports fail;
-4. structural invalidation for the short thesis: bearish `.826`, then bearish
-   `S`, according to the selected risk horizon.
+Do not infer position state. If the user has not supplied direction, average
+entry, and risk timeframe, describe both paths prospectively.
 
-## Support and bounce path
+## Add, trim, and exit rules
 
-Issue `WATCH_BOUNCE` when price falls toward or inside bullish IB or the deeper
-bullish SMZ, or a green FVB band. Increase importance when weekly/monthly Fib
-and FVB overlap.
+An add requires a new setup event, not merely a lower or higher price:
 
-BX confirmation stages:
+- location-first long add: price newly reaches deeper confirmed SMZ/IB or a
+  previously reached zone produces a new defended test;
+- location-first short add: price newly reaches deeper confirmed SMZ/IS or a
+  previously reached zone produces a new rejection test;
+- confirmation-first add: higher/lower structure confirms or a breakout/
+  breakdown retests successfully.
 
-- negative and falling: sellers still accelerating; do not call a bottom;
-- negative and rising: selling pressure is easing; bottoming candidate;
-- negative-to-positive cross: early buyer-pressure transition;
-- positive and rising: expansion confirmation;
-- positive but falling: buyers remain present but correction risk is rising.
+Do not default to a breakout add when it occurs directly below resistance or
+above support. Do not add after the chosen failure boundary has closed through.
+Never invent an add size or trim percentage.
 
-Advance to `CONDITIONAL_LONG` only after a completed daily reclaim/reversal and
-after naming the support boundary that must hold. List resistance targets in
-order. Keep bullish `.826` failure separate from bullish `S` invalidation.
+## Stop selection for location entries
 
-## Symmetric position construction
+Always separate these choices:
 
-Always produce both playbooks, even when one is countertrend.
+- **Tactical:** confirmed daily reaction pivot, once one exists.
+- **Leg invalidation:** completed close beyond the selected leg `S`.
+- **Internal market-structure invalidation:** completed weekly close beyond
+  the selected internal leg's `S.validation_close`; this removes the internal
+  setup even when the wick-origin `S` survives.
+- **Swing thesis failure:** by default, two consecutive completed daily closes
+  beyond the governing weekly `.826`, optionally beyond a supplied/computable
+  ATR or beta-adjusted buffer.
+- **Macro invalidation:** completed parent-timeframe close beyond the governing
+  parent `S`.
 
-### Long entry and adds
+State which one governs the proposed trade. Do not convert a beta mention into
+a made-up formula. If beta/ATR is absent, give the exact raw boundary and say
+that the buffer is uncomputed. A consecutive-close condition is a thesis exit
+rule, not protection from an intraday gap.
 
-Require an active bullish structure and one completed-candle trigger:
+At every opposing zone specify one of: watch, initial entry condition, add
+condition, partial trim, final target, tactical failure, zone failure, or
+structural invalidation. A zone is never described as guaranteed to hold.
 
-- support/reclaim entry: price tests confirmed bullish Fib or green FVB
-  support and closes back above a named boundary;
-- breakout entry: price closes above named bearish Fib/FVB resistance and has
-  acceptable room to the next resistance.
+## Conflicts
 
-Permit `ADD_LONG` only when a long position is supplied, its chosen bullish
-structure is still valid, and one of these events completes:
+Use `WAIT` when confirmed support and resistance overlap current price, only an
+open candle provides the trigger, the relevant endpoint is still extending, or
+reward to the next opposing zone is insufficient to justify a new entry.
 
-- a pullback holds the same or a higher confirmed support and closes back
-  above it;
-- broken resistance is retested from above and holds as support;
-- price clears the next resistance on a completed close and the next target is
-  not immediately overhead.
-
-Do not add while price is below the selected failure boundary, inside an
-unresolved resistance zone, or solely because the position has a loss.
-
-### Short entry and adds
-
-Mirror the long rules. Require confirmed bearish structure plus either a
-completed rejection from bearish Fib/red FVB resistance or a completed
-breakdown and failed retest of support. Permit `ADD_SHORT` only while the
-selected bearish structure remains valid and resistance holds or broken
-support is retested from below. Do not add inside unresolved support or solely
-because price moved against the short.
-
-BX and volume may confirm entry/add quality but never create an add by
-themselves.
-
-## Targets, reductions, and exits
-
-For a long, order targets upward:
-
-1. nearest bearish Fib or red FVB resistance;
-2. next independent confluence zone;
-3. bullish Fib `0=T` when it is above price and intervening resistance has
-   been addressed;
-4. higher-timeframe resistance or FVB deviation only after the active band is
-   reclaimed.
-
-For a short, mirror the ladder through bullish Fib/green FVB support, using
-bearish Fib `0=T` only after intervening support fails.
-
-At each target, identify whether the plan calls for holding, a partial
-reduction, or final exit. Never invent a reduction percentage. Treat opposite
-BX pressure as evidence for protecting a remainder, not as a price target.
-
-Provide two distinct failure models for each direction:
-
-- tactical/deep-zone exit: completed close beyond the chosen leg's `.826` on
-  the named timeframe;
-- structural exit: completed close beyond that leg's starting anchor `S` on
-  its timeframe.
-
-Use the user's intended risk timeframe to choose between these models. If it
-is unknown, report both and do not select one silently. A wick is an alert, not
-a close-based exit, unless the user explicitly supplied an intrabar hard stop.
-
-## Existing-position action
-
-When position state is complete, choose one action:
-
-- `HOLD_LONG` or `HOLD_SHORT`: thesis valid, no add trigger, and no target or
-  failure event requires action;
-- `ADD_LONG` or `ADD_SHORT`: the corresponding add event completed and the
-  position remains structurally valid;
-- `REDUCE_LONG` or `REDUCE_SHORT`: price reached an opposing target/confluence,
-  participation weakened, or reward to the next target became poor;
-- `EXIT_LONG` or `EXIT_SHORT`: the selected failure model or structural
-  invalidation completed.
-
-Do not convert an existing-position decision into `WAIT`; state the position
-action and separately describe the opposite setup.
-
-## Breakdown path
-
-A completed close beyond `.826` means the deep Fib zone failed. It does not
-invalidate the leg until price closes beyond `S` on that leg's timeframe.
-
-When support fails:
-
-1. downgrade the bounce scenario;
-2. locate the next lower bullish Fib or green FVB band;
-3. check whether monthly BX seller pressure is accelerating;
-4. use bearish Fib `0=T` as a conditional target only when no unresolved
-   higher-timeframe support remains above it.
-
-## Conflict and action selection
-
-Return `WAIT` when:
-
-- bullish support and bearish resistance overlap around price;
-- weekly and monthly regimes conflict without improving BX;
-- only an unfinished candle supplies the trigger;
-- price is between zones with poor reward to the next opposing zone.
-
-For a flat or unknown position, return only one setup label. For a supplied
-position, return only one existing-position label. Alerts and the two
-playbooks can describe both paths, but the recommendation must identify the
-completed evidence or missing trigger.
-
-## Output position tables
-
-| Plan | Initial trigger | Add condition | Targets/reductions | Deep-zone exit | Structural exit |
-|---|---|---|---|---|---|
-| Long | Exact completed bullish event | Support hold or breakout/retest | Ordered resistance ladder | Bullish `.826` close | Bullish `S` close |
-| Short | Exact completed bearish event | Resistance hold or breakdown/retest | Ordered support ladder | Bearish `.826` close | Bearish `S` close |
-
-Never call a target inevitable. State the timeframe for every close condition.
+Never revive an old candidate because it makes a preferred thesis look better.
+Only `sources`, `structure_surface`, and `decision_surface` are actionable.
+`analysis_hierarchy` supplies structural context, while `macro_context` and
+`suppressed_sources` are non-actionable unless an external record explicitly
+has `decision_usage.decision_eligible=true`. Excluded and raw arrays are
+diagnostic.
